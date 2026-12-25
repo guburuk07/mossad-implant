@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mossad'ın casus donanımını bul</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: JetBrains Mono & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-black: #000000;
+            --neon-green: #00ff41;
+            --cyber-cyan: #00f3ff;
+            --alert-red: #ff003c;
+            --dark-panel: #080c0a;
+            --border-dim: #14261c;
+        }
+
+        body {
+            background-color: var(--bg-black);
+            color: var(--neon-green);
+            font-family: 'JetBrains Mono', monospace;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* CRT Tarama Çizgisi Efekti */
+        .crt-overlay {
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            background-size: 100% 3px, 6px 100%;
+            pointer-events: none;
+        }
+
+        /* Neon Parlamalar */
+        .glow-green {
+            text-shadow: 0 0 8px rgba(0, 255, 65, 0.6);
+        }
+        .glow-cyan {
+            text-shadow: 0 0 8px rgba(0, 243, 255, 0.6);
+        }
+        .glow-red {
+            text-shadow: 0 0 10px rgba(255, 0, 60, 0.8);
+        }
+        .box-glow-green {
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.15), inset 0 0 10px rgba(0, 255, 65, 0.05);
+        }
+        .box-glow-cyan {
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.2);
+        }
+        .box-glow-red {
+            box-shadow: 0 0 18px rgba(255, 0, 60, 0.35);
+        }
+
+        /* Özel Kaydırma Çubuğu */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #030504;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #00ff4144;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00ff4199;
+        }
+
+        /* Anakart SVG Bileşen Animasyonları */
+        .pcb-component {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .pcb-component:hover {
+            filter: brightness(1.4) drop-shadow(0 0 6px #00f3ff);
+        }
+        .pulse-danger {
+            animation: pulseRed 1.5s infinite;
+        }
+        @keyframes pulseRed {
+            0%, 100% { stroke: #ff003c; stroke-width: 2px; filter: drop-shadow(0 0 4px #ff003c); }
+            50% { stroke: #ff7799; stroke-width: 3.5px; filter: drop-shadow(0 0 12px #ff003c); }
+        }
+
+        /* Tarama Lazeri Animasyonu */
+        .scan-beam {
+            animation: scanMove 3s linear infinite;
+        }
+        @keyframes scanMove {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(340px); }
+            100% { transform: translateY(0px); }
+        }
+
+        /* Buton Efektleri */
+        .cyber-btn {
+            position: relative;
+            transition: all 0.18s ease;
+            border: 1px solid currentColor;
+        }
+        .cyber-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 0 14px currentColor;
+        }
+        .cyber-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+        .cyber-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-black text-[#00ff41] relative">
+
+    <!-- CRT Görsel Katmanı -->
+    <div class="fixed inset-0 crt-overlay z-50"></div>
+
+    <!-- EN ÜST BAĞIŞ BANNERI -->
+    <div class="w-full bg-[#060d09] border-b border-[#00ff41]/40 py-2.5 px-4 z-40">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 text-center">
+            <div class="flex items-center gap-2 text-xs sm:text-sm md:text-base font-bold tracking-wide text-[#00f3ff] glow-cyan break-all">
+                <i class="fa-brands fa-bitcoin text-amber-400 text-lg shrink-0"></i>
+                <span id="btc-banner-text">bc1quc9mepueu3snuwgqumvxyvdtrzemxh9vd0xm6p bitcoin adresine bağışta bulun</span>
+            </div>
+            <button id="copy-btc-btn" onclick="copyBitcoinAddress()" class="cyber-btn shrink-0 px-3 py-1.5 rounded-lg bg-black text-[#00ff41] text-xs font-semibold flex items-center gap-1.5 hover:bg-[#00ff41] hover:text-black">
+                <i class="fa-regular fa-copy"></i>
+                <span id="copy-btn-label">Adresi Kopyala</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ANA BAŞLIK VE DURUM PANELİ (HUD) -->
+    <header class="w-full border-b border-[#00ff41]/30 bg-black/95 py-4 px-4 sm:px-6 z-30">
+        <div class="max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-4">
+            <!-- Oyun Adı ve Alt Başlık -->
+            <div class="text-center lg:text-left">
+                <div class="flex items-center justify-center lg:justify-start gap-2.5">
+                    <span class="inline-block w-3 h-3 rounded-full bg-[#ff003c] animate-ping"></span>
+                    <span class="text-xs uppercase tracking-widest text-[#00f3ff]">DONANIM & FIRMWARE KARŞI-İSTİHBARAT LAB</span>
+                </div>
+                <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-[#00ff41] glow-green mt-1">
+                    mossad'ın casus donanımını bul
+                </h1>
+            </div>
+
+            <!-- İstatistikler, İlerleme ve Ses Kontrolü -->
+            <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-5 w-full lg:w-auto">
+                <!-- Sistem Bütünlüğü -->
+                <div class="bg-[#070c09] border border-[#00ff41]/40 rounded-xl px-4 py-2 min-w-[140px]">
+                    <div class="text-[11px] text-gray-400 uppercase">Sistem Bütünlüğü</div>
+                    <div class="flex items-center gap-2 mt-0.5">
+                        <span id="integrity-text" class="text-lg font-bold text-[#ff003c] glow-red">%12</span>
+                        <div class="w-20 h-2 bg-gray-900 rounded-full overflow-hidden border border-gray-700">
+                            <div id="integrity-bar" class="h-full bg-[#ff003c] transition-all duration-500" style="width: 12%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Puan -->
+                <div class="bg-[#070c09] border border-[#00f3ff]/40 rounded-xl px-4 py-2 min-w-[110px]">
+                    <div class="text-[11px] text-gray-400 uppercase">Analiz Puanı</div>
+                    <div id="score-text" class="text-lg font-bold text-[#00f3ff] glow-cyan mt-0.5">0000</div>
+                </div>
+
+                <!-- Süre -->
+                <div class="bg-[#070c09] border border-[#00ff41]/40 rounded-xl px-4 py-2 min-w-[105px]">
+                    <div class="text-[11px] text-gray-400 uppercase">Geçen Süre</div>
+                    <div id="timer-text" class="text-lg font-bold text-[#00ff41] mt-0.5">00:00</div>
+                </div>
+
+                <!-- Ses Butonu -->
+                <button id="sound-toggle-btn" onclick="toggleSound()" title="Sesi Aç/Kapat" class="cyber-btn p-3 rounded-xl bg-[#070c09] text-[#00f3ff] hover:bg-[#00f3ff] hover:text-black">
+                    <i id="sound-icon" class="fa-solid fa-volume-high text-base"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 3 Aşamalı Görev İlerleme Çubuğu -->
+        <div class="max-w-7xl mx-auto mt-4 pt-3 border-t border-gray-900">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div id="step-badge-1" class="flex items-center gap-3 p-2.5 rounded-xl border border-[#00f3ff] bg-[#00f3ff]/10 transition-all">
+                    <span class="w-7 h-7 rounded-lg bg-[#00f3ff] text-black font-bold flex items-center justify-center text-sm shrink-0">1</span>
+                    <div class="text-xs">
+                        <div class="font-bold text-[#00f3ff]">AŞAMA 1: ANAKART İMPLANTI</div>
+                        <div class="text-gray-400">NSA ANT Cottonmouth RF/X-Ray</div>
+                    </div>
+                </div>
+
+                <div id="step-badge-2" class="flex items-center gap-3 p-2.5 rounded-xl border border-gray-800 bg-[#050806] opacity-60 transition-all">
+                    <span class="w-7 h-7 rounded-lg bg-gray-800 text-gray-300 font-bold flex items-center justify-center text-sm shrink-0">2</span>
+                    <div class="text-xs">
+                        <div class="font-bold text-gray-300">AŞAMA 2: UEFI ROOTKIT</div>
+                        <div class="text-gray-500">SPI Flash & Orijinal BIOS Yükleme</div>
+                    </div>
+                </div>
+
+                <div id="step-badge-3" class="flex items-center gap-3 p-2.5 rounded-xl border border-gray-800 bg-[#050806] opacity-60 transition-all">
+                    <span class="w-7 h-7 rounded-lg bg-gray-800 text-gray-300 font-bold flex items-center justify-center text-sm shrink-0">3</span>
+                    <div class="text-xs">
+                        <div class="font-bold text-gray-300">AŞAMA 3: HDD/SSD FIRMWARE</div>
+                        <div class="text-gray-500">Service Area & Kontrolcü Güncelleme</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ANA ÇALIŞMA ALANI -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 z-20">
+        
+        <!-- SOL / ORTA PANEL: İNTERAKTİF LABORATUVAR (8 Sütun) -->
+        <section class="lg:col-span-8 flex flex-col gap-4">
+            
+            <!-- ==================== AŞAMA 1: ANAKART DONANIM İMPLANTI ==================== -->
+            <div id="stage-1-panel" class="bg-[#060a08] border border-[#00ff41]/40 rounded-2xl p-4 sm:p-5 box-glow-green flex flex-col gap-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-800 pb-3">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-[#00f3ff] glow-cyan">
+                            <i class="fa-solid fa-microchip mr-2"></i>AŞAMA 1: Anakart Donanımsal Casus İmplant Tespiti
+                        </h2>
+                        <p class="text-xs text-gray-400 mt-0.5">
+                            Tarama cihazını seçin ve anakart üzerindeki şüpheli bileşenlere tıklayarak <span class="text-[#ff003c] font-semibold">2 adet gizli RF/Donanım implantını</span> bulun.
+                        </p>
+                    </div>
+                    <div class="bg-black border border-[#ff003c]/50 px-3 py-1.5 rounded-xl text-xs font-bold text-[#ff003c] shrink-0 text-center">
+                        İmplant: <span id="implants-neutralized-count">0</span> / 2 Temizlendi
+                    </div>
+                </div>
+
+                <!-- Tarama Araçları Seçimi -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <button id="tool-rf-btn" onclick="selectMoboTool('rf')" class="cyber-btn flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#00f3ff]/15 text-[#00f3ff] text-xs sm:text-sm font-bold flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-tower-broadcast"></i>
+                        <span>Termal & RF Sinyal Tarayıcı (1.4 GHz)</span>
+                    </button>
+                    <button id="tool-xray-btn" onclick="selectMoboTool('xray')" class="cyber-btn flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-black text-gray-400 border-gray-700 text-xs sm:text-sm font-bold flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-x-ray"></i>
+                        <span>X-Ray & Voltaj Dalga Analizörü</span>
+                    </button>
+                </div>
+
+                <!-- İnteraktif SVG Anakart Şeması -->
+                <div class="relative w-full bg-[#020503] border border-[#00ff41]/30 rounded-2xl overflow-hidden p-2">
+                    <svg id="motherboard-svg" viewBox="0 0 800 420" class="w-full h-auto rounded-xl">
+                        <!-- PCB Arka Plan ve Devre Yolları -->
+                        <defs>
+                            <pattern id="pcb-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                                <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#00ff41" stroke-opacity="0.06" stroke-width="1"/>
+                            </pattern>
+                        </defs>
+                        <rect width="800" height="420" fill="#030906"/>
+                        <rect width="800" height="420" fill="url(#pcb-grid)"/>
+                        <rect x="12" y="12" width="776" height="396" rx="14" fill="none" stroke="#00ff41" stroke-opacity="0.35" stroke-width="2"/>
+
+                        <!-- Bakır Veri Yolları (Traces) -->
+                        <g stroke="#00ff41" stroke-opacity="0.22" stroke-width="2" fill="none">
+                            <path d="M 330 140 L 460 140 L 500 180 L 500 260"/>
+                            <path d="M 330 155 L 445 155 L 485 195 L 485 260"/>
+                            <path d="M 210 210 L 210 310 L 340 310"/>
+                            <path d="M 110 110 L 180 110 L 210 140"/>
+                            <path d="M 110 220 L 165 220 L 165 340 L 260 340"/>
+                            <path d="M 560 280 L 670 280 L 670 210"/>
+                            <path d="M 360 195 L 360 330 L 420 330"/>
+                        </g>
+
+                        <!-- Bileşen 1: CPU Soketi (LGA1700) -->
+                        <g id="comp-cpu" class="pcb-component" onclick="inspectComponent('cpu')">
+                            <rect x="210" y="65" width="135" height="135" rx="8" fill="#0b1711" stroke="#00ff41" stroke-width="2"/>
+                            <rect x="225" y="80" width="105" height="105" rx="4" fill="#10241a" stroke="#00f3ff" stroke-width="1.5"/>
+                            <text x="277" y="128" fill="#00f3ff" font-size="13" font-weight="bold" text-anchor="middle">CPU SOKETİ</text>
+                            <text x="277" y="146" fill="#00ff41" font-size="10" text-anchor="middle">LGA-1700 / VRM</text>
+                        </g>
+
+                        <!-- Bileşen 2: RAM Slotları (DDR5) -->
+                        <g id="comp-ram" class="pcb-component" onclick="inspectComponent('ram')">
+                            <rect x="385" y="45" width="22" height="165" rx="3" fill="#0b1711" stroke="#00ff41" stroke-width="1.5"/>
+                            <rect x="415" y="45" width="22" height="165" rx="3" fill="#0b1711" stroke="#00ff41" stroke-width="1.5"/>
+                            <rect x="445" y="45" width="22" height="165" rx="3" fill="#0b1711" stroke="#00ff41" stroke-width="1.5"/>
+                            <rect x="475" y="45" width="22" height="165" rx="3" fill="#0b1711" stroke="#00ff41" stroke-width="1.5"/>
+                            <text x="441" y="36" fill="#00ff41" font-size="11" font-weight="bold" text-anchor="middle">DDR5 DIMM A1-B2</text>
+                        </g>
+
+                        <!-- Bileşen 3: USB 3.0 / Type-C Kontrolcü ve Mikro-Kapasitör Hattı (İMPLANT 1: COTTONMOUTH-I) -->
+                        <g id="comp-usb" class="pcb-component" onclick="inspectComponent('usb')">
+                            <rect x="36" y="65" width="90" height="80" rx="6" fill="#0d1914" stroke="#00ff41" stroke-width="2"/>
+                            <text x="81" y="98" fill="#00f3ff" font-size="11" font-weight="bold" text-anchor="middle">USB 3.2</text>
+                            <text x="81" y="113" fill="#00ff41" font-size="9" text-anchor="middle">KONTROLCÜ</text>
+                            <!-- Şüpheli Mikro-Kapasitör -->
+                            <rect id="implant-1-chip" x="112" y="125" width="18" height="12" rx="2" fill="#172b21" stroke="#00ff41" stroke-width="1.5"/>
+                            <text x="81" y="135" fill="#88aa99" font-size="8" text-anchor="middle">C402-SMD</text>
+                        </g>
+
+                        <!-- Bileşen 4: Gigabit Ethernet & RJ45 Transceiver -->
+                        <g id="comp-eth" class="pcb-component" onclick="inspectComponent('eth')">
+                            <rect x="36" y="175" width="90" height="75" rx="6" fill="#0d1914" stroke="#00ff41" stroke-width="2"/>
+                            <text x="81" y="208" fill="#00f3ff" font-size="11" font-weight="bold" text-anchor="middle">NIC / RJ45</text>
+                            <text x="81" y="223" fill="#00ff41" font-size="9" text-anchor="middle">I225-V PHY</text>
+                        </g>
+
+                        <!-- Bileşen 5: Güney Köprüsü / PCH Yonga Seti (İMPLANT 2: PCH BGA-INTERPOSER) -->
+                        <g id="comp-pch" class="pcb-component" onclick="inspectComponent('pch')">
+                            <rect x="465" y="255" width="115" height="105" rx="8" fill="#0d1914" stroke="#00ff41" stroke-width="2"/>
+                            <rect x="482" y="272" width="81" height="71" rx="4" fill="#13261d" stroke="#00f3ff" stroke-width="1"/>
+                            <text x="522" y="303" fill="#00f3ff" font-size="12" font-weight="bold" text-anchor="middle">GÜNEY KÖPRÜSÜ</text>
+                            <text x="522" y="319" fill="#00ff41" font-size="9" text-anchor="middle">Z790 PCH / SPI</text>
+                            <circle id="implant-2-chip" cx="562" cy="342" r="7" fill="#172b21" stroke="#00ff41" stroke-width="1.5"/>
+                        </g>
+
+                        <!-- Bileşen 6: SPI BIOS Flash Çipi -->
+                        <g id="comp-bios" class="pcb-component" onclick="inspectComponent('bios')">
+                            <rect x="345" y="325" width="80" height="55" rx="5" fill="#0d1914" stroke="#00ff41" stroke-width="2"/>
+                            <text x="385" y="349" fill="#00f3ff" font-size="10" font-weight="bold" text-anchor="middle">SPI BIOS</text>
+                            <text x="385" y="363" fill="#00ff41" font-size="9" text-anchor="middle">W25Q256JV</text>
+                        </g>
+
+                        <!-- Bileşen 7: PCIe x16 Yuvası -->
+                        <g id="comp-pcie" class="pcb-component" onclick="inspectComponent('pcie')">
+                            <rect x="165" y="245" width="245" height="26" rx="4" fill="#0b1711" stroke="#00ff41" stroke-width="2"/>
+                            <line x1="175" y1="258" x2="400" y2="258" stroke="#00f3ff" stroke-width="2" stroke-dasharray="6 3"/>
+                            <text x="287" y="285" fill="#00ff41" font-size="10" font-weight="bold" text-anchor="middle">PCIe 5.0 x16 GENİŞLEME YUVASI</text>
+                        </g>
+
+                        <!-- Bileşen 8: CMOS Pil & Saat Osilatörü -->
+                        <g id="comp-cmos" class="pcb-component" onclick="inspectComponent('cmos')">
+                            <circle cx="665" cy="145" r="36" fill="#0d1914" stroke="#00ff41" stroke-width="2"/>
+                            <circle cx="665" cy="145" r="24" fill="#12241b" stroke="#00f3ff" stroke-width="1"/>
+                            <text x="665" y="143" fill="#00f3ff" font-size="10" font-weight="bold" text-anchor="middle">CMOS</text>
+                            <text x="665" y="156" fill="#00ff41" font-size="8" text-anchor="middle">3.0V RTC</text>
+                        </g>
+
+                        <!-- Hareketli Lazer Tarama Çizgisi -->
+                        <line x1="15" y1="30" x2="785" y2="30" stroke="#00f3ff" stroke-opacity="0.35" stroke-width="2" class="scan-beam"/>
+                    </svg>
+                </div>
+
+                <!-- Seçilen Bileşen Analiz ve Müdahale Kutusu -->
+                <div id="mobo-inspector-box" class="bg-black border border-gray-800 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div class="space-y-1">
+                        <div class="text-xs text-gray-400 uppercase">Sensör Okuması</div>
+                        <div id="mobo-readout-title" class="text-sm sm:text-base font-bold text-[#00ff41]">
+                            Anakart üzerindeki bir bileşene tıklayarak tarama başlatın...
+                        </div>
+                        <div id="mobo-readout-detail" class="text-xs text-gray-400">
+                            Aktif Araç: Termal & RF Sinyal Tarayıcı (1.4 GHz Geniş Bant)
+                        </div>
+                    </div>
+                    <button id="neutralize-implant-btn" onclick="neutralizeCurrentImplant()" disabled class="cyber-btn shrink-0 px-4 py-2.5 rounded-xl bg-[#ff003c]/15 text-[#ff003c] text-xs sm:text-sm font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-fire-flame-curved"></i>
+                        <span>Mikro-Lehim / Lazer ile Etkisiz Hale Getir</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ==================== AŞAMA 2: UEFI ROOTKIT TESPİTİ ==================== -->
+            <div id="stage-2-panel" class="hidden bg-[#060a08] border border-[#00f3ff]/40 rounded-2xl p-4 sm:p-5 box-glow-cyan flex flex-col gap-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-800 pb-3">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-[#00f3ff] glow-cyan">
+                            <i class="fa-solid fa-shield-virus mr-2"></i>AŞAMA 2: UEFI Rootkit Tespiti & Orijinal Firmware Flashlama
+                        </h2>
+                        <p class="text-xs text-gray-400 mt-0.5">
+                            SPI Flash bellek bölümlerini tarayarak imzasız/yüksek entropili <span class="text-[#ff003c] font-semibold">UEFI DXE Rootkit</span> modülünü bulun ve orijinal BIOS imajını yazın.
+                        </p>
+                    </div>
+                    <button id="scan-uefi-btn" onclick="scanUefiModules()" class="cyber-btn px-4 py-2 rounded-xl bg-[#00f3ff]/15 text-[#00f3ff] text-xs font-bold flex items-center gap-2 shrink-0">
+                        <i class="fa-solid fa-magnifying-glass-chart"></i>
+                        <span>SHA-256 İmza & Entropi Tarayıcısı Çalıştır</span>
+                    </button>
+                </div>
+
+                <!-- UEFI DXE Modül Tablosu -->
+                <div class="overflow-x-auto border border-gray-800 rounded-xl bg-black">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-[#0b130f] text-[#00f3ff] border-b border-gray-800">
+                            <tr>
+                                <th class="p-3">GUID / Modül Adı</th>
+                                <th class="p-3">Adres Aralığı</th>
+                                <th class="p-3">Entropi</th>
+                                <th class="p-3">SHA-256 İmza Durumu</th>
+                                <th class="p-3 text-right">İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody id="uefi-modules-body" class="divide-y divide-gray-900">
+                            <!-- JS ile doldurulacak -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- SPI Programmer Flash Kontrol Paneli -->
+                <div class="bg-black border border-gray-800 rounded-xl p-4 flex flex-col gap-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <label class="flex items-center gap-2 cursor-pointer text-xs sm:text-sm text-amber-400 font-semibold">
+                                <input type="checkbox" id="spi-wp-checkbox" onchange="checkUefiReadyState()" class="w-4 h-4 accent-[#00ff41] rounded">
+                                <span>SPI Yazma Korumasını (BIOS_CNTL / WP# Pin 3.3V) Devre Dışı Bırak</span>
+                            </label>
+                        </div>
+                        <button id="flash-uefi-btn" onclick="flashCleanUefi()" disabled class="cyber-btn px-4 py-2.5 rounded-xl bg-[#00ff41]/15 text-[#00ff41] text-xs sm:text-sm font-bold flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-bolt"></i>
+                            <span>Orijinal Üretici UEFI Yazılımını Flashla (SPI Programmer)</span>
+                        </button>
+                    </div>
+                    <!-- Flash İlerleme Çubuğu -->
+                    <div id="uefi-flash-progress-wrap" class="hidden space-y-1">
+                        <div class="flex justify-between text-[11px] text-[#00f3ff]">
+                            <span id="uefi-flash-status">SPI Flash Siliniyor (0x000000 - 0xFFFFFF)...</span>
+                            <span id="uefi-flash-pct">0%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-gray-900 rounded-full overflow-hidden border border-[#00f3ff]/40">
+                            <div id="uefi-flash-bar" class="h-full bg-[#00f3ff] transition-all duration-150" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== AŞAMA 3: SABİT DİSK FIRMWARE TEMİZLİĞİ ==================== -->
+            <div id="stage-3-panel" class="hidden bg-[#060a08] border border-[#00ff41]/40 rounded-2xl p-4 sm:p-5 box-glow-green flex flex-col gap-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-800 pb-3">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-[#00f3ff] glow-cyan">
+                            <i class="fa-solid fa-hard-drive mr-2"></i>AŞAMA 3: Sabit Disk (HDD/SSD) Firmware Zararlı Kod Temizliği
+                        </h2>
+                        <p class="text-xs text-gray-400 mt-0.5">
+                            Disk kontrolcüsünün gizli Service Area (SA) sektörlerini inceleyin ve EquationGroup benzeri firmware implantını tespit edin.
+                        </p>
+                    </div>
+                    <button id="scan-hdd-btn" onclick="scanHddSectors()" class="cyber-btn px-4 py-2 rounded-xl bg-[#00f3ff]/15 text-[#00f3ff] text-xs font-bold flex items-center gap-2 shrink-0">
+                        <i class="fa-solid fa-microscope"></i>
+                        <span>Hex & Firmware Sektör Analizörü</span>
+                    </button>
+                </div>
+
+                <!-- Disk Service Area Sektör Haritası ve Hex Görüntüleyici -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Sektör Blokları -->
+                    <div class="bg-black border border-gray-800 rounded-xl p-3 flex flex-col gap-2">
+                        <div class="text-xs font-bold text-[#00ff41] flex justify-between">
+                            <span>SERVICE AREA (SA) MODÜLLERİ</span>
+                            <span class="text-gray-500">ARM Cortex-R4 MCU</span>
+                        </div>
+                        <div id="hdd-sectors-grid" class="grid grid-cols-2 gap-2 mt-1">
+                            <!-- JS ile doldurulacak -->
+                        </div>
+                    </div>
+
+                    <!-- Canlı Hex Dökümü -->
+                    <div class="bg-black border border-gray-800 rounded-xl p-3 flex flex-col gap-2">
+                        <div class="text-xs font-bold text-[#00f3ff] flex justify-between">
+                            <span>HEX DÖKÜMÜ (SA SEKTÖR İNCELEME)</span>
+                            <span id="hex-sector-label" class="text-gray-400">0x0000</span>
+                        </div>
+                        <pre id="hdd-hex-dump" class="text-[11px] leading-relaxed text-gray-400 font-mono bg-[#040806] p-2.5 rounded-lg border border-gray-900 overflow-x-auto">
+00000000: 53 41 5F 48 44 52 00 01  46 57 5F 56 34 2E 31 32  |SA_HDR..FW_V4.12|
+00000010: 00 00 00 00 FF FF FF FF  10 20 30 40 50 60 70 80  |......... 0@P`p.|
+00000020: 89 50 4E 47 0D 0A 1A 0A  00 00 00 0D 49 48 44 52  |.PNG........IHDR|
+00000030: 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  |................|
+                        </pre>
+                    </div>
+                </div>
+
+                <!-- Resmi Üretici Firmware Güncelleme Alanı -->
+                <div class="bg-black border border-gray-800 rounded-xl p-4 flex flex-col gap-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="text-xs">
+                            <div class="text-gray-400">Hedef Sürücü: <span class="text-white font-bold">NVMe/SATA-Controller-X9 (Rev 4.12-INFECTED)</span></div>
+                            <div id="hdd-update-hint" class="text-amber-400 mt-0.5">Önce Hex & Firmware Sektör Analizörü ile zararlı sektörü işaretleyin.</div>
+                        </div>
+                        <button id="update-hdd-fw-btn" onclick="updateHddFirmware()" disabled class="cyber-btn px-4 py-2.5 rounded-xl bg-[#00ff41]/15 text-[#00ff41] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shrink-0">
+                            <i class="fa-solid fa-rotate"></i>
+                            <span>Resmi Üretici Firmware Güncellemesini Uygula</span>
+                        </button>
+                    </div>
+                    <div id="hdd-fw-progress-wrap" class="hidden space-y-1">
+                        <div class="flex justify-between text-[11px] text-[#00ff41]">
+                            <span id="hdd-fw-status">Kontrolcü NVRAM Temizleniyor & Rev 5.04 Yazılıyor...</span>
+                            <span id="hdd-fw-pct">0%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-gray-900 rounded-full overflow-hidden border border-[#00ff41]/40">
+                            <div id="hdd-fw-bar" class="h-full bg-[#00ff41] transition-all duration-150" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- SAĞ PANEL: OSİLOSKOP & CANLI TERMİNAL LOGLARI (4 Sütun) -->
+        <aside class="lg:col-span-4 flex flex-col gap-4">
+            
+            <!-- Canlı RF / Voltaj Osiloskop Dalga Formu -->
+            <div class="bg-[#060a08] border border-[#00f3ff]/40 rounded-2xl p-4 box-glow-cyan">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-[#00f3ff] flex items-center gap-1.5">
+                        <i class="fa-solid fa-wave-square"></i> SPEKTRUM & VOLTAJ OSİLOSKOPU
+                    </span>
+                    <span id="osc-status-badge" class="text-[10px] px-2 py-0.5 rounded bg-[#ff003c]/20 text-[#ff003c] border border-[#ff003c]/50 font-bold">
+                        ANOMALİ TESPİT EDİLDİ
+                    </span>
+                </div>
+                <div class="w-full h-28 bg-black border border-gray-800 rounded-xl overflow-hidden relative">
+                    <canvas id="oscilloscope-canvas" class="w-full h-full block"></canvas>
+                </div>
+                <div class="flex justify-between text-[10px] text-gray-500 mt-1.5">
+                    <span>FREKANS: <strong id="osc-freq" class="text-[#00f3ff]">1.42 GHz (BURST)</strong></span>
+                    <span>GENLİK: <strong id="osc-amp" class="text-[#ff003c]">+480 mV</strong></span>
+                </div>
+            </div>
+
+            <!-- Canlı Sistem & Adli Bilişim Terminal Logları -->
+            <div class="flex-1 bg-[#050806] border border-[#00ff41]/40 rounded-2xl p-4 box-glow-green flex flex-col min-h-[300px] max-h-[460px]">
+                <div class="flex items-center justify-between border-b border-gray-800 pb-2 mb-2">
+                    <span class="text-xs font-bold text-[#00ff41] flex items-center gap-1.5">
+                        <i class="fa-solid fa-terminal"></i> ADLİ BİLİŞİM TARAMA LOGLARI
+                    </span>
+                    <span class="text-[10px] text-gray-500">root@counter-intel:~#</span>
+                </div>
+                <div id="terminal-logs" class="flex-1 overflow-y-auto space-y-1.5 text-[11px] font-mono pr-1">
+                    <!-- Log satırları buraya eklenecek -->
+                </div>
+            </div>
+
+        </aside>
+    </main>
+
+    <!-- OYUN SONU ZAFER / RAPOR MODALI -->
+    <div id="victory-modal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="max-w-xl w-full bg-[#060c09] border-2 border-[#00ff41] rounded-2xl p-6 sm:p-8 box-glow-green text-center space-y-5">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-[#00ff41]/15 border border-[#00ff41] flex items-center justify-center text-3xl text-[#00ff41]">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <div>
+                <div class="text-xs uppercase tracking-widest text-[#00f3ff] font-bold">DONANIM & FIRMWARE DOĞRULAMASI TAMAMLANDI</div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-[#00ff41] glow-green mt-1">
+                    SİSTEM %100 GÜVENLİ VE TEMİZ
+                </h2>
+            </div>
+
+            <!-- Özet Rapor Kartı -->
+            <div class="bg-black border border-gray-800 rounded-xl p-4 text-left space-y-2 text-xs">
+                <div class="flex justify-between border-b border-gray-900 pb-1.5">
+                    <span class="text-gray-400">Anakart Donanım İmplantları:</span>
+                    <span class="text-[#00ff41] font-bold">2/2 İMHA EDİLDİ (COTTONMOUTH-I & PCH)</span>
+                </div>
+                <div class="flex justify-between border-b border-gray-900 pb-1.5">
+                    <span class="text-gray-400">UEFI SPI Flash Bütünlüğü:</span>
+                    <span class="text-[#00ff41] font-bold">ORİJİNAL İMZA DOĞRULANDI (SHA-256 OK)</span>
+                </div>
+                <div class="flex justify-between border-b border-gray-900 pb-1.5">
+                    <span class="text-gray-400">Sabit Disk Firmware (SA):</span>
+                    <span class="text-[#00ff41] font-bold">TEMİZ SÜRÜM YÜKLENDİ (Rev 5.04)</span>
+                </div>
+                <div class="flex justify-between pt-1 text-sm">
+                    <span class="text-[#00f3ff] font-bold">TOPLAM PUAN / SÜRE:</span>
+                    <span class="text-[#00f3ff] font-extrabold"><span id="final-score">0</span> PUAN | <span id="final-time">00:00</span></span>
+                </div>
+            </div>
+
+            <button onclick="resetGame()" class="cyber-btn w-full py-3.5 rounded-xl bg-[#00ff41] text-black font-extrabold text-sm sm:text-base tracking-wide hover:bg-[#00f3ff]">
+                <i class="fa-solid fa-rotate-right mr-2"></i>Yeniden Oyna
+            </button>
+        </div>
+    </div>
+
+    <!-- BİLDİRİM MESAJ KUTUSU (alert() yerine) -->
+    <div id="toast-box" class="fixed bottom-5 right-5 z-50 hidden bg-[#08120d] border border-[#00f3ff] text-[#00f3ff] px-4 py-3 rounded-xl shadow-lg text-xs font-bold flex items-center gap-2.5">
+        <i class="fa-solid fa-circle-check text-[#00ff41] text-base"></i>
+        <span id="toast-message">Mesaj</span>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           WEB AUDIO API SES SENTEZLEYİCİ (HARİCİ DOSYA YOK)
+           ========================================================================== */
+        let audioCtx = null;
+        let soundEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTone(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                const now = audioCtx.currentTime;
+
+                if (type === 'scan') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(620, now);
+                    osc.frequency.exponentialRampToValueAtTime(980, now + 0.09);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                } else if (type === 'alarm') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.setValueAtTime(165, now + 0.12);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                    osc.start(now);
+                    osc.stop(now + 0.28);
+                } else if (type === 'laser') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(1200, now);
+                    osc.frequency.exponentialRampToValueAtTime(140, now + 0.35);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+                    osc.start(now);
+                    osc.stop(now + 0.36);
+                } else if (type === 'success') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.1);
+                    osc.frequency.setValueAtTime(783.99, now + 0.2);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+                    osc.start(now);
+                    osc.stop(now + 0.42);
+                }
+            } catch (e) {
+                // Ses başlatma engellenirse sessizce devam et
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            icon.className = soundEnabled ? 'fa-solid fa-volume-high text-base' : 'fa-solid fa-volume-xmark text-base text-[#ff003c]';
+            showToast(soundEnabled ? 'Ses efektleri etkinleştirildi.' : 'Ses efektleri kapatıldı.');
+        }
+
+        /* ==========================================================================
+           PANO KOPYALAMA & BİLDİRİM SİSTEMİ
+           ========================================================================== */
+        function copyBitcoinAddress() {
+            const btcAddress = 'bc1quc9mepueu3snuwgqumvxyvdtrzemxh9vd0xm6p';
+            const tempInput = document.createElement('input');
+            tempInput.value = btcAddress;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            playTone('scan');
+            const label = document.getElementById('copy-btn-label');
+            label.textContent = 'Kopyalandı!';
+            showToast('Bitcoin bağış adresi panoya kopyalandı.');
+            setTimeout(() => {
+                label.textContent = 'Adresi Kopyala';
+            }, 2200);
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            const msgEl = document.getElementById('toast-message');
+            msgEl.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 2800);
+        }
+
+        /* ==========================================================================
+           OYUN DURUMU (STATE) VE SÜRE / PUAN YÖNETİMİ
+           ========================================================================== */
+        let gameState = {
+            stage: 1,
+            score: 0,
+            integrity: 12,
+            seconds: 0,
+            timerInterval: null,
+            moboTool: 'rf',
+            selectedImplantKey: null,
+            implants: {
+                usb: {
+                    found: false,
+                    neutralized: false,
+                    requiredTool: 'rf',
+                    name: 'COTTONMOUTH-I (USB 3.2 SMD Mikro-Kapasitör Alıcı-Vericisi)',
+                    detail: 'UYARI: C402-SMD kapasitörü içinde 1.42 GHz RF patlaması ve gizli IEEE 802.15.4 radyo modülü tespit edildi!'
+                },
+                pch: {
+                    found: false,
+                    neutralized: false,
+                    requiredTool: 'xray',
+                    name: 'PCH-BGA INTERPOSER (Güney Köprüsü Altı Casus Yonga)',
+                    detail: 'UYARI: X-Ray taramasında Z790 PCH altında yetkisiz silikon katman ve SPI veri yolu dinleme devresi saptandı!'
+                }
+            },
+            uefiScanned: false,
+            uefiRootkitFound: false,
+            uefiFlashed: false,
+            hddScanned: false,
+            hddMalwareFound: false,
+            hddUpdated: false
+        };
+
+        function addLog(text, type = 'info') {
+            const container = document.getElementById('terminal-logs');
+            const line = document.createElement('div');
+            const timeStr = formatTime(gameState.seconds);
+            let colorClass = 'text-[#00ff41]';
+            let prefix = '[INFO]';
+
+            if (type === 'danger') {
+                colorClass = 'text-[#ff003c] font-bold';
+                prefix = '[TEHDİT]';
+            } else if (type === 'cyan') {
+                colorClass = 'text-[#00f3ff]';
+                prefix = '[ANALİZ]';
+            } else if (type === 'warn') {
+                colorClass = 'text-amber-400';
+                prefix = '[UYARI]';
+            }
+
+            line.className = `${colorClass} leading-snug`;
+            line.innerHTML = `<span class="text-gray-600">[${timeStr}]</span> ${prefix} ${text}`;
+            container.appendChild(line);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function updateHud(pointsToAdd = 0, newIntegrity = null) {
+            gameState.score += pointsToAdd;
+            if (newIntegrity !== null) {
+                gameState.integrity = newIntegrity;
+            }
+            document.getElementById('score-text').textContent = String(gameState.score).padStart(4, '0');
+            const intText = document.getElementById('integrity-text');
+            const intBar = document.getElementById('integrity-bar');
+            intText.textContent = `%${gameState.integrity}`;
+            intBar.style.width = `${gameState.integrity}%`;
+
+            if (gameState.integrity < 45) {
+                intText.className = 'text-lg font-bold text-[#ff003c] glow-red';
+                intBar.className = 'h-full bg-[#ff003c] transition-all duration-500';
+            } else if (gameState.integrity < 90) {
+                intText.className = 'text-lg font-bold text-[#00f3ff] glow-cyan';
+                intBar.className = 'h-full bg-[#00f3ff] transition-all duration-500';
+            } else {
+                intText.className = 'text-lg font-bold text-[#00ff41] glow-green';
+                intBar.className = 'h-full bg-[#00ff41] transition-all duration-500';
+            }
+        }
+
+        function formatTime(sec) {
+            const m = String(Math.floor(sec / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function startTimer() {
+            clearInterval(gameState.timerInterval);
+            gameState.timerInterval = setInterval(() => {
+                gameState.seconds++;
+                document.getElementById('timer-text').textContent = formatTime(gameState.seconds);
+            }, 1000);
+        }
+
+        /* ==========================================================================
+           AŞAMA 1: ANAKART DONANIM İMPLANTI MANTIĞI
+           ========================================================================== */
+        const cleanComponentInfo = {
+            cpu: { title: 'CPU SOKETİ (LGA-1700)', desc: 'Çekirdek voltajı (Vcore 1.24V) ve saat sinyalleri normal. Fiziksel müdahale izi yok.' },
+            ram: { title: 'DDR5 BELLEK MODÜLLERİ', desc: 'SPD EEPROM sağlama toplamları temiz. Yan kanal RF sızıntısı saptanmadı.' },
+            eth: { title: 'GIGABIT ETHERNET PHY (I225-V)', desc: 'RJ45 manyetik izolasyon transformatörü temiz. Donanım tap cihazı bulunamadı.' },
+            bios: { title: 'SPI BIOS FLASH ÇİPİ (W25Q256JV)', desc: 'Fiziksel lehim bacakları orijinal fabrika çıkışı. (Yazılım katmanı Aşama 2\'de incelenecek).' },
+            pcie: { title: 'PCIe 5.0 x16 YUVASI', desc: 'Diferansiyel veri hatları empedansı (85 Ohm) standart değerlerde.' },
+            cmos: { title: 'CMOS PİL & 32.768 kHz RTC', desc: 'Gerçek zamanlı saat kristali stabil. Gizli verici tespit edilmedi.' }
+        };
+
+        function selectMoboTool(tool) {
+            gameState.moboTool = tool;
+            playTone('scan');
+            const rfBtn = document.getElementById('tool-rf-btn');
+            const xrayBtn = document.getElementById('tool-xray-btn');
+
+            if (tool === 'rf') {
+                rfBtn.className = 'cyber-btn flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#00f3ff]/15 text-[#00f3ff] text-xs sm:text-sm font-bold flex items-center justify-center gap-2';
+                xrayBtn.className = 'cyber-btn flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-black text-gray-400 border-gray-700 text-xs sm:text-sm font-bold flex items-center justify-center gap-2';
+                addLog('Termal & RF Sinyal Tarayıcı (1.4 GHz) seçildi.', 'cyan');
+            } else {
+                xrayBtn.className = 'cyber-btn flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#00f3ff]/15 text-[#00f3ff] text-xs sm:text-sm font-bold flex items-center justify-center gap-2';
+                rfBtn.className = 'cyber-btn flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-black text-gray-400 border-gray-700 text-xs sm:text-sm font-bold flex items-center justify-center gap-2';
+                addLog('X-Ray & Voltaj Dalga Analizörü etkinleştirildi.', 'cyan');
+            }
+        }
+
+        function inspectComponent(compKey) {
+            const titleEl = document.getElementById('mobo-readout-title');
+            const detailEl = document.getElementById('mobo-readout-detail');
+            const neutBtn = document.getElementById('neutralize-implant-btn');
+            gameState.selectedImplantKey = null;
+            neutBtn.disabled = true;
+
+            // İmplant barındıran bileşenler (usb ve pch)
+            if (compKey === 'usb' || compKey === 'pch') {
+                const imp = gameState.implants[compKey];
+
+                if (imp.neutralized) {
+                    playTone('scan');
+                    titleEl.className = 'text-sm sm:text-base font-bold text-[#00ff41]';
+                    titleEl.textContent = `${imp.name} — ETKİSİZ HALE GETİRİLDİ`;
+                    detailEl.textContent = 'Mikro-lazer ile RF besleme hattı kesildi. Bileşen artık güvenli.';
+                    return;
+                }
+
+                if (gameState.moboTool === imp.requiredTool) {
+                    playTone('alarm');
+                    imp.found = true;
+                    gameState.selectedImplantKey = compKey;
+                    neutBtn.disabled = false;
+
+                    // SVG üzerinde kırmızı uyarı vurgusu
+                    const chipEl = document.getElementById(compKey === 'usb' ? 'implant-1-chip' : 'implant-2-chip');
+                    chipEl.classList.add('pulse-danger');
+                    chipEl.setAttribute('fill', '#ff003c');
+
+                    titleEl.className = 'text-sm sm:text-base font-bold text-[#ff003c] glow-red';
+                    titleEl.textContent = `TEHLİKE TESPİT EDİLDİ: ${imp.name}`;
+                    detailEl.textContent = imp.detail;
+
+                    addLog(`DONANIM İMPLANTI BULUNDU: ${imp.name}`, 'danger');
+                    updateOscilloscope(true);
+                } else {
+                    playTone('scan');
+                    const neededName = imp.requiredTool === 'rf' ? 'Termal & RF Sinyal Tarayıcı' : 'X-Ray & Voltaj Dalga Analizörü';
+                    titleEl.className = 'text-sm sm:text-base font-bold text-amber-400';
+                    titleEl.textContent = `ŞÜPHELİ ANOMALİ (${compKey.toUpperCase()}) — Yetersiz Sensör Verisi`;
+                    detailEl.textContent = `Bu bölgede gizli katman/sinyal izi var ancak net teşhis için "${neededName}" aracını kullanmalısınız!`;
+                    addLog(`${compKey.toUpperCase()} bölgesinde belirsiz sinyal. Farklı tarayıcı deneyin.`, 'warn');
+                }
+                return;
+            }
+
+            // Temiz bileşenler
+            playTone('scan');
+            const info = cleanComponentInfo[compKey];
+            titleEl.className = 'text-sm sm:text-base font-bold text-[#00ff41]';
+            titleEl.textContent = `${info.title} — TEMİZ`;
+            detailEl.textContent = info.desc;
+            addLog(`${info.title} tarandı: Donanım implantı tespit edilmedi.`, 'info');
+        }
+
+        function neutralizeCurrentImplant() {
+            const key = gameState.selectedImplantKey;
+            if (!key) return;
+            const imp = gameState.implants[key];
+            if (imp.neutralized) return;
+
+            playTone('laser');
+            imp.neutralized = true;
+            gameState.selectedImplantKey = null;
+            document.getElementById('neutralize-implant-btn').disabled = true;
+
+            const chipEl = document.getElementById(key === 'usb' ? 'implant-1-chip' : 'implant-2-chip');
+            chipEl.classList.remove('pulse-danger');
+            chipEl.setAttribute('fill', '#00ff41');
+            chipEl.setAttribute('stroke', '#00ff41');
+
+            const cleanedCount = Object.values(gameState.implants).filter(i => i.neutralized).length;
+            document.getElementById('implants-neutralized-count').textContent = cleanedCount;
+
+            document.getElementById('mobo-readout-title').className = 'text-sm sm:text-base font-bold text-[#00ff41]';
+            document.getElementById('mobo-readout-title').textContent = `İMHA BAŞARILI: ${imp.name} devreden çıkarıldı!`;
+            document.getElementById('mobo-readout-detail').textContent = '1.4 GHz casus RF telemetri yayını durduruldu.';
+
+            addLog(`Mikro-Lazer müdahalesi tamamlandı: ${imp.name} etkisiz hale getirildi.`, 'cyan');
+            updateHud(500, cleanedCount === 1 ? 28 : 45);
+
+            if (cleanedCount === 2) {
+                updateOscilloscope(false);
+                addLog('AŞAMA 1 TAMAMLANDI! Anakart üzerindeki tüm donanım implantları temizlendi.', 'cyan');
+                showToast('Aşama 1 Tamamlandı! Aşama 2: UEFI Rootkit Analizine geçiliyor...');
+                setTimeout(() => transitionToStage(2), 1600);
+            }
+        }
+
+        /* ==========================================================================
+           AŞAMA 2: UEFI ROOTKIT TESPİTİ & FLASHLAMA MANTIĞI
+           ========================================================================== */
+        const uefiModulesData = [
+            { id: 'sec', guid: '1BA0062E-C779-4582-8566-336AE8F78F09', name: 'SecCore.efi', addr: '0x001000 - 0x018FFF', entropy: '5.41', status: 'DOĞRULANMIŞ (Intel OEM)', malicious: false },
+            { id: 'pei', guid: '52C05B14-0B98-496C-BC3B-04B50211D680', name: 'PeiMain.efi', addr: '0x019000 - 0x04FFFF', entropy: '5.88', status: 'DOĞRULANMIŞ (Intel OEM)', malicious: false },
+            { id: 'dxe-net', guid: '9B680FCE-AD6B-4F3A-B60B-F59899003443', name: 'Tcp4Dxe.efi', addr: '0x240000 - 0x28FFFF', entropy: '6.12', status: 'DOĞRULANMIŞ (AMI UEFI)', malicious: false },
+            { id: 'rootkit', guid: '7A9354D9-0468-444A-81CE-0BF617D890DF', name: 'NtfsDxe_Hook.efi (LoJax/Mossad)', addr: '0x7C0000 - 0x7FFFFF', entropy: '7.98 (YÜKSEK)', status: 'İMZASIZ / GİZLİ PAYLOAD!', malicious: true },
+            { id: 'smm', guid: '296119CF-DD70-43DE-8AC8-A7051F312577', name: 'SmmRuntime.efi', addr: '0x800000 - 0x84FFFF', entropy: '5.75', status: 'DOĞRULANMIŞ (AMI UEFI)', malicious: false }
+        ];
+
+        function renderUefiTable(revealed = false) {
+            const tbody = document.getElementById('uefi-modules-body');
+            tbody.innerHTML = '';
+
+            uefiModulesData.forEach(mod => {
+                const tr = document.createElement('tr');
+                const isMal = revealed && mod.malicious;
+                tr.className = isMal ? 'bg-[#ff003c]/15 text-[#ff003c] font-bold' : 'hover:bg-[#0b130f] text-gray-300';
+
+                let statusHtml = `<span class="text-gray-500">Tarama Bekleniyor...</span>`;
+                let actionHtml = `<span class="text-gray-600">-</span>`;
+
+                if (revealed) {
+                    if (mod.malicious) {
+                        statusHtml = `<span class="text-[#ff003c]"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${mod.status}</span>`;
+                        actionHtml = gameState.uefiRootkitFound
+                            ? `<span class="text-amber-400">İŞARETLENDİ</span>`
+                            : `<button onclick="quarantineUefiRootkit()" class="cyber-btn px-2.5 py-1 rounded bg-[#ff003c] text-white text-[11px] font-bold">Rootkit'i Karantinaya Al</button>`;
+                    } else {
+                        statusHtml = `<span class="text-[#00ff41]"><i class="fa-solid fa-check mr-1"></i>${mod.status}</span>`;
+                        actionHtml = `<span class="text-[#00ff41]">GÜVENLİ</span>`;
+                    }
+                }
+
+                tr.innerHTML = `
+                    <td class="p-3">
+                        <div class="font-bold ${isMal ? 'text-[#ff003c]' : 'text-[#00f3ff]'}">${mod.name}</div>
+                        <div class="text-[10px] text-gray-500">${mod.guid}</div>
+                    </td>
+                    <td class="p-3 font-mono">${mod.addr}</td>
+                    <td class="p-3">${revealed ? mod.entropy : '?.??'}</td>
+                    <td class="p-3">${statusHtml}</td>
+                    <td class="p-3 text-right">${actionHtml}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function scanUefiModules() {
+            if (gameState.uefiScanned) return;
+            playTone('scan');
+            gameState.uefiScanned = true;
+            renderUefiTable(true);
+            updateOscilloscope(true);
+            addLog('SPI Flash (16MB) dökümü alındı. SHA-256 ve Shannon Entropi analizi tamamlandı.', 'cyan');
+            addLog('KRİTİK BULGU: 0x7C0000 adresinde imzasız UEFI DXE Rootkit modülü tespit edildi!', 'danger');
+            document.getElementById('scan-uefi-btn').disabled = true;
+        }
+
+        function quarantineUefiRootkit() {
+            playTone('alarm');
+            gameState.uefiRootkitFound = true;
+            renderUefiTable(true);
+            addLog('Zararlı UEFI Rootkit modülü (NtfsDxe_Hook.efi) karantinaya alındı. Orijinal BIOS yazılmaya hazır.', 'warn');
+            updateHud(400, 60);
+            checkUefiReadyState();
+        }
+
+        function checkUefiReadyState() {
+            const wpChecked = document.getElementById('spi-wp-checkbox').checked;
+            const flashBtn = document.getElementById('flash-uefi-btn');
+            flashBtn.disabled = !(gameState.uefiRootkitFound && wpChecked && !gameState.uefiFlashed);
+        }
+
+        function flashCleanUefi() {
+            if (gameState.uefiFlashed) return;
+            gameState.uefiFlashed = true;
+            document.getElementById('flash-uefi-btn').disabled = true;
+            document.getElementById('spi-wp-checkbox').disabled = true;
+
+            const wrap = document.getElementById('uefi-flash-progress-wrap');
+            const bar = document.getElementById('uefi-flash-bar');
+            const pct = document.getElementById('uefi-flash-pct');
+            const status = document.getElementById('uefi-flash-status');
+            wrap.classList.remove('hidden');
+
+            addLog('SPI Programmer başlatıldı: Orijinal imzalı UEFI BIOS imajı yazılıyor...', 'cyan');
+            let progress = 0;
+
+            const interval = setInterval(() => {
+                progress += 10;
+                bar.style.width = `${progress}%`;
+                pct.textContent = `${progress}%`;
+                if (progress % 20 === 0) playTone('scan');
+
+                if (progress === 50) {
+                    status.textContent = 'NVRAM & DXE Bölümleri Doğrulanıyor (SHA-256)...';
+                }
+
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    status.textContent = 'ORİJİNAL UEFI FIRMWARE BAŞARIYLA YÜKLENDİ!';
+                    playTone('success');
+                    updateOscilloscope(false);
+                    updateHud(600, 75);
+                    addLog('AŞAMA 2 TAMAMLANDI! UEFI Rootkit kalıcı olarak silindi ve BIOS sıfırlandı.', 'cyan');
+                    showToast('Aşama 2 Tamamlandı! Aşama 3: Sabit Disk Firmware Analizine geçiliyor...');
+                    setTimeout(() => transitionToStage(3), 1600);
+                }
+            }, 180);
+        }
+
+        /* ==========================================================================
+           AŞAMA 3: SABİT DİSK FIRMWARE TEMİZLİĞİ MANTIĞI
+           ========================================================================== */
+        const hddSectorsData = [
+            { id: 'sa01', code: 'MOD-01: SMART_LOG', addr: '0x0010', malicious: false, hex: '00000010: 53 4D 41 52 54 5F 4F 4B  00 01 02 03 04 05 06 07  |SMART_OK........|\n00000020: 1A 2B 3C 4D 5E 6F 70 81  00 00 00 00 00 00 00 00  |.+<M^op.........|' },
+            { id: 'sa02', code: 'MOD-02: DEFECT_LIST', addr: '0x0240', malicious: false, hex: '00000240: 50 4C 49 53 54 5F 56 32  00 00 00 14 FF FE FD FC  |PLIST_V2........|\n00000250: 11 22 33 44 55 66 77 88  99 AA BB CC DD EE FF 00  |."3DUfw.........|' },
+            { id: 'sa03', code: 'MOD-03: HIDDEN_HPA_HOOK', addr: '0x08F0', malicious: true, hex: '000008F0: 7F 45 4C 46 01 01 01 00  4D 4F 53 53 41 44 5F 46  |.ELF....MOSSAD_F|\n00000900: 57 5F 49 4D 50 4C 41 4E  54 5F 4D 42 52 5F 48 4B  |W_IMPLANT_MBR_HK|' },
+            { id: 'sa04', code: 'MOD-04: TRANSLATOR_TBL', addr: '0x0C20', malicious: false, hex: '00000C20: 4C 42 41 5F 4D 41 50 30  00 10 00 20 00 30 00 40  |LBA_MAP0... .0.@|\n00000C30: 00 50 00 60 00 70 00 80  AA 55 AA 55 AA 55 AA 55  |.P.`.p...U.U.U.U|' }
+        ];
+
+        function renderHddSectors(scanned = false) {
+            const grid = document.getElementById('hdd-sectors-grid');
+            grid.innerHTML = '';
+
+            hddSectorsData.forEach(sec => {
+                const btn = document.createElement('button');
+                const isDanger = scanned && sec.malicious;
+                btn.className = isDanger
+                    ? 'p-3 rounded-xl border-2 border-[#ff003c] bg-[#ff003c]/15 text-left transition-all box-glow-red'
+                    : 'p-3 rounded-xl border border-gray-800 bg-[#070d0a] hover:border-[#00f3ff] text-left transition-all';
+
+                btn.onclick = () => inspectHddSector(sec, scanned);
+                btn.innerHTML = `
+                    <div class="text-[11px] font-bold ${isDanger ? 'text-[#ff003c]' : 'text-[#00f3ff]'}">${sec.code}</div>
+                    <div class="text-[10px] text-gray-500 mt-0.5">Adres: ${sec.addr}</div>
+                    <div class="text-[10px] mt-1.5 font-bold ${isDanger ? 'text-[#ff003c]' : (scanned ? 'text-[#00ff41]' : 'text-gray-600')}">
+                        ${isDanger ? 'ZARARLI FIRMWARE KODU!' : (scanned ? 'TEMİZ SEKTÖR' : 'Taranmadı')}
+                    </div>
+                `;
+                grid.appendChild(btn);
+            });
+        }
+
+        function scanHddSectors() {
+            if (gameState.hddScanned) return;
+            playTone('scan');
+            gameState.hddScanned = true;
+            renderHddSectors(true);
+            updateOscilloscope(true);
+            document.getElementById('scan-hdd-btn').disabled = true;
+            document.getElementById('hdd-update-hint').textContent = 'Kırmızı ile işaretlenen MOD-03 sektörüne tıklayarak Hex dökümünü doğrulayın.';
+            addLog('Sabit Disk Service Area (SA) okundu. MOD-03 (0x08F0) üzerinde gizli ARM kod enjeksiyonu bulundu!', 'danger');
+        }
+
+        function inspectHddSector(sec, scanned) {
+            document.getElementById('hex-sector-label').textContent = sec.addr;
+            document.getElementById('hdd-hex-dump').textContent = sec.hex;
+
+            if (scanned && sec.malicious) {
+                playTone('alarm');
+                gameState.hddMalwareFound = true;
+                document.getElementById('hdd-hex-dump').className = 'text-[11px] leading-relaxed text-[#ff003c] font-mono bg-[#140408] p-2.5 rounded-lg border border-[#ff003c]/50 overflow-x-auto';
+                document.getElementById('update-hdd-fw-btn').disabled = false;
+                document.getElementById('hdd-update-hint').textContent = 'Zararlı firmware implantı doğrulandı! Resmi güncellemeyi uygulayabilirsiniz.';
+                addLog('MOD-03 Hex doğrulaması tamamlandı: MBR/GPT yeniden yazma kancası tespit edildi.', 'warn');
+            } else {
+                playTone('scan');
+                document.getElementById('hdd-hex-dump').className = 'text-[11px] leading-relaxed text-[#00ff41] font-mono bg-[#040806] p-2.5 rounded-lg border border-gray-900 overflow-x-auto';
+            }
+        }
+
+        function updateHddFirmware() {
+            if (gameState.hddUpdated) return;
+            gameState.hddUpdated = true;
+            document.getElementById('update-hdd-fw-btn').disabled = true;
+
+            const wrap = document.getElementById('hdd-fw-progress-wrap');
+            const bar = document.getElementById('hdd-fw-bar');
+            const pct = document.getElementById('hdd-fw-pct');
+            const status = document.getElementById('hdd-fw-status');
+            wrap.classList.remove('hidden');
+
+            addLog('Sabit disk kontrolcüsü güvenli moda alındı. Resmi Firmware Rev 5.04 yazılıyor...', 'cyan');
+            let progress = 0;
+
+            const interval = setInterval(() => {
+                progress += 10;
+                bar.style.width = `${progress}%`;
+                pct.textContent = `${progress}%`;
+                if (progress % 20 === 0) playTone('scan');
+
+                if (progress === 60) {
+                    status.textContent = 'Service Area (SA) MOD-03 Sıfırlanıyor ve Yeniden Oluşturuluyor...';
+                }
+
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    status.textContent = 'SABİT DİSK FIRMWARE GÜNCELLEMESİ TAMAMLANDI (Rev 5.04)!';
+                    playTone('success');
+                    updateOscilloscope(false);
+                    updateHud(1000, 100);
+                    addLog('AŞAMA 3 TAMAMLANDI! Sabit disk firmware\'i tamamen temizlendi.', 'cyan');
+                    completeGame();
+                }
+            }, 180);
+        }
+
+        /* ==========================================================================
+           AŞAMA GEÇİŞLERİ VE OYUN SONU
+           ========================================================================== */
+        function transitionToStage(targetStage) {
+            gameState.stage = targetStage;
+            document.getElementById('stage-1-panel').classList.add('hidden');
+            document.getElementById('stage-2-panel').classList.add('hidden');
+            document.getElementById('stage-3-panel').classList.add('hidden');
+            document.getElementById(`stage-${targetStage}-panel`).classList.remove('hidden');
+
+            // Üst Aşama Rozetlerini Güncelle
+            for (let i = 1; i <= 3; i++) {
+                const badge = document.getElementById(`step-badge-${i}`);
+                const numSpan = badge.querySelector('span');
+                if (i < targetStage) {
+                    badge.className = 'flex items-center gap-3 p-2.5 rounded-xl border border-[#00ff41] bg-[#00ff41]/10 transition-all';
+                    numSpan.className = 'w-7 h-7 rounded-lg bg-[#00ff41] text-black font-bold flex items-center justify-center text-sm shrink-0';
+                    numSpan.innerHTML = '<i class="fa-solid fa-check"></i>';
+                } else if (i === targetStage) {
+                    badge.className = 'flex items-center gap-3 p-2.5 rounded-xl border border-[#00f3ff] bg-[#00f3ff]/10 transition-all';
+                    numSpan.className = 'w-7 h-7 rounded-lg bg-[#00f3ff] text-black font-bold flex items-center justify-center text-sm shrink-0';
+                }
+            }
+
+            if (targetStage === 2) renderUefiTable(false);
+            if (targetStage === 3) renderHddSectors(false);
+        }
+
+        function completeGame() {
+            clearInterval(gameState.timerInterval);
+            // Zaman bonusu ekle
+            const timeBonus = Math.max(100, 1000 - gameState.seconds * 5);
+            updateHud(timeBonus, 100);
+
+            // 3. rozeti tamamlandı yap
+            const badge3 = document.getElementById('step-badge-3');
+            badge3.className = 'flex items-center gap-3 p-2.5 rounded-xl border border-[#00ff41] bg-[#00ff41]/10 transition-all';
+            badge3.querySelector('span').innerHTML = '<i class="fa-solid fa-check"></i>';
+
+            document.getElementById('final-score').textContent = gameState.score;
+            document.getElementById('final-time').textContent = formatTime(gameState.seconds);
+            setTimeout(() => {
+                document.getElementById('victory-modal').classList.remove('hidden');
+            }, 900);
+        }
+
+        function resetGame() {
+            document.getElementById('victory-modal').classList.add('hidden');
+            gameState = {
+                stage: 1,
+                score: 0,
+                integrity: 12,
+                seconds: 0,
+                timerInterval: null,
+                moboTool: 'rf',
+                selectedImplantKey: null,
+                implants: {
+                    usb: { found: false, neutralized: false, requiredTool: 'rf', name: 'COTTONMOUTH-I (USB 3.2 SMD Mikro-Kapasitör Alıcı-Vericisi)', detail: 'UYARI: C402-SMD kapasitörü içinde 1.42 GHz RF patlaması ve gizli IEEE 802.15.4 radyo modülü tespit edildi!' },
+                    pch: { found: false, neutralized: false, requiredTool: 'xray', name: 'PCH-BGA INTERPOSER (Güney Köprüsü Altı Casus Yonga)', detail: 'UYARI: X-Ray taramasında Z790 PCH altında yetkisiz silikon katman ve SPI veri yolu dinleme devresi saptandı!' }
+                },
+                uefiScanned: false,
+                uefiRootkitFound: false,
+                uefiFlashed: false,
+                hddScanned: false,
+                hddMalwareFound: false,
+                hddUpdated: false
+            };
+
+            // UI Sıfırlama
+            document.getElementById('implants-neutralized-count').textContent = '0';
+            document.getElementById('neutralize-implant-btn').disabled = true;
+            document.getElementById('scan-uefi-btn').disabled = false;
+            document.getElementById('spi-wp-checkbox').checked = false;
+            document.getElementById('spi-wp-checkbox').disabled = false;
+            document.getElementById('flash-uefi-btn').disabled = true;
+            document.getElementById('uefi-flash-progress-wrap').classList.add('hidden');
+            document.getElementById('uefi-flash-bar').style.width = '0%';
+
+            document.getElementById('scan-hdd-btn').disabled = false;
+            document.getElementById('update-hdd-fw-btn').disabled = true;
+            document.getElementById('hdd-fw-progress-wrap').classList.add('hidden');
+            document.getElementById('hdd-fw-bar').style.width = '0%';
+
+            ['implant-1-chip', 'implant-2-chip'].forEach(id => {
+                const el = document.getElementById(id);
+                el.classList.remove('pulse-danger');
+                el.setAttribute('fill', '#172b21');
+                el.setAttribute('stroke', '#00ff41');
+            });
+
+            // Rozetleri sıfırla
+            for (let i = 1; i <= 3; i++) {
+                const b = document.getElementById(`step-badge-${i}`);
+                const s = b.querySelector('span');
+                s.textContent = i;
+                if (i === 1) {
+                    b.className = 'flex items-center gap-3 p-2.5 rounded-xl border border-[#00f3ff] bg-[#00f3ff]/10 transition-all';
+                    s.className = 'w-7 h-7 rounded-lg bg-[#00f3ff] text-black font-bold flex items-center justify-center text-sm shrink-0';
+                } else {
+                    b.className = 'flex items-center gap-3 p-2.5 rounded-xl border border-gray-800 bg-[#050806] opacity-60 transition-all';
+                    s.className = 'w-7 h-7 rounded-lg bg-gray-800 text-gray-300 font-bold flex items-center justify-center text-sm shrink-0';
+                }
+            }
+
+            document.getElementById('terminal-logs').innerHTML = '';
+            updateHud(0, 12);
+            updateOscilloscope(true);
+            transitionToStage(1);
+            selectMoboTool('rf');
+            addLog('Yeni adli bilişim oturumu başlatıldı. Hedef sistem izole edildi.', 'cyan');
+            addLog('Anakart üzerinde olağandışı 1.42 GHz RF patlamaları algılanıyor...', 'danger');
+            startTimer();
+        }
+
+        /* ==========================================================================
+           CANLI OSİLOSKOP DALGA FORMU ANİMASYONU (CANVAS)
+           ========================================================================== */
+        let oscAnomaly = true;
+        let oscPhase = 0;
+
+        function updateOscilloscope(hasAnomaly) {
+            oscAnomaly = hasAnomaly;
+            const badge = document.getElementById('osc-status-badge');
+            const freqEl = document.getElementById('osc-freq');
+            const ampEl = document.getElementById('osc-amp');
+
+            if (hasAnomaly) {
+                badge.textContent = 'ANOMALİ TESPİT EDİLDİ';
+                badge.className = 'text-[10px] px-2 py-0.5 rounded bg-[#ff003c]/20 text-[#ff003c] border border-[#ff003c]/50 font-bold';
+                freqEl.textContent = '1.42 GHz (BURST)';
+                ampEl.textContent = '+480 mV';
+                ampEl.className = 'text-[#ff003c]';
+            } else {
+                badge.textContent = 'SİNYAL STABİL';
+                badge.className = 'text-[10px] px-2 py-0.5 rounded bg-[#00ff41]/20 text-[#00ff41] border border-[#00ff41]/50 font-bold';
+                freqEl.textContent = '100.0 MHz (BCLK)';
+                ampEl.textContent = '±12 mV';
+                ampEl.className = 'text-[#00ff41]';
+            }
+        }
+
+        function animateOscilloscope() {
+            const canvas = document.getElementById('oscilloscope-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            // Responsive Canvas Boyutlandırma
+            const rect = canvas.getBoundingClientRect();
+            if (canvas.width !== rect.width || canvas.height !== rect.height) {
+                canvas.width = rect.width;
+                canvas.height = rect.height;
+            }
+
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            // Izgara Çizgileri
+            ctx.strokeStyle = 'rgba(0, 255, 65, 0.1)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < w; x += 25) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, h);
+                ctx.stroke();
+            }
+            ctx.beginPath();
+            ctx.moveTo(0, h / 2);
+            ctx.lineTo(w, h / 2);
+            ctx.stroke();
+
+            // Dalga Formu Çizimi
+            ctx.beginPath();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = oscAnomaly ? '#ff003c' : '#00ff41';
+
+            for (let x = 0; x < w; x++) {
+                const baseSine = Math.sin(x * 0.05 + oscPhase) * (oscAnomaly ? 18 : 8);
+                const noise = oscAnomaly ? (Math.sin(x * 0.35 - oscPhase * 3) * 14 + (Math.random() - 0.5) * 10) : (Math.random() - 0.5) * 2;
+                const y = h / 2 + baseSine + noise;
+                if (x === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            oscPhase += 0.14;
+            requestAnimationFrame(animateOscilloscope);
+        }
+
+        /* ==========================================================================
+           SAYFA YÜKLENDİĞİNDE BAŞLAT
+           ========================================================================== */
+        window.onload = function () {
+            addLog('Sistem adli bilişim laboratuvarı hazırlandı.', 'cyan');
+            addLog('UYARI: Hedef bilgisayarda çok katmanlı donanım & firmware sızıntısı tespit edildi!', 'danger');
+            addLog('Görev 1: Tarama cihazlarını kullanarak anakarttaki 2 gizli implantı tespit edin.', 'info');
+            startTimer();
+            animateOscilloscope();
+        };
+    </script>
+</body>
+</html>
